@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stepling pet card</title>
+<meta name="description" content="A Stepling pet card. Walk to grow your pet, then battle your friends.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07090d; --panel: #11151c; --line: #222a35; --text: #eef2f6; --muted: #8b96a5;
+    --accent: #ff9f43;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  header h1 { font-family: "Press Start 2P", monospace; font-size: 14px; letter-spacing: 1px; margin: 0; color: #7ee081; }
+  header span { color: var(--muted); font-size: 13px; }
+  canvas { width: 100%; height: auto; border-radius: 18px; display: block; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 16px; }
+  button {
+    font: 600 15px Inter, system-ui, sans-serif; color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px 8px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #1a1206; border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  .how { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; font-size: 14px; line-height: 1.55; color: #c9d1db; }
+  .how b { color: var(--text); }
+  .code { font-family: "Press Start 2P", monospace; font-size: 13px; color: var(--accent); }
+  .empty { text-align: center; padding: 60px 10px; color: var(--muted); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222a35; color: var(--text);
+    padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 360px) { .actions { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>STEPLING</h1><span>walk to grow your pet</span></header>
+  <div id="app"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="sprites.js"></script>
+<script>
+(() => {
+  const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const BRANCH = { baby: "Baby", rookie: "Rookie", gentle: "Gentle", runner: "Runner", wild: "Wild" };
+  const S = STEPLING;
+
+  // Same packing as Battle.mc on the watch.
+  function decode(raw) {
+    const code = (raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 8) return null;
+    let full = 0n;
+    for (const ch of code) {
+      const i = ALPHA.indexOf(ch);
+      if (i < 0) return null;
+      full = (full << 5n) | BigInt(i);
+    }
+    const v = full >> 9n;
+    if ((full & 511n) !== (v * 31n + 7n) % 509n) return null;
+    const n = (shift, bits) => Number((v >> BigInt(shift)) & ((1n << BigInt(bits)) - 1n));
+    const sp = n(0, 4), lv = n(5, 6);
+    if (sp >= S.species.length || lv < 1 || lv > 50) return null;
+    const t = { hp: n(11, 5), atk: n(16, 5), def: n(21, 5), spd: n(26, 5) };
+    const b = S.species[sp].base;
+    return {
+      code, sp, shiny: n(4, 1) === 1, lv,
+      hp: b[0] + lv * 3 + t.hp * 2, atk: b[1] + lv * 2 + t.atk, def: b[2] + lv * 2 + t.def, spd: b[3] + lv + t.spd,
+    };
+  }
+
+  function drawPet(ctx, sp, shiny, cx, baseY, s) {
+    const d = S.species[sp], pal = shiny ? d.spal : d.pal;
+    const w = d.rows[0].length, h = d.rows.length;
+    const x0 = Math.round(cx - (w * s) / 2), y0 = Math.round(baseY - h * s);
+    d.rows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === ".") return;
+      ctx.fillStyle = pal[c];
+      ctx.fillRect(x0 + x * s, y0 + y * s, s, s);
+    }));
+    // face (matches the watch's happy face)
+    const [ex1, ex2, ey, my] = d.face, hp = s / 2;
+    for (const ex of [ex1, ex2]) {
+      ctx.fillStyle = "#1A1A2E"; ctx.fillRect(x0 + ex * s, y0 + ey * s, 2 * s, 2 * s);
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(x0 + ex * s + hp / 2, y0 + ey * s + hp / 2, hp, hp);
+    }
+    ctx.fillStyle = "#FF8FB1";
+    ctx.fillRect(x0 + ex1 * s - hp, y0 + (ey + 2) * s + hp / 2, 2 * hp, hp);
+    ctx.fillRect(x0 + (ex2 + 1) * s + hp, y0 + (ey + 2) * s + hp / 2, 2 * hp, hp);
+    const m0 = x0 + 8 * s, m1 = y0 + my * s;
+    ctx.fillStyle = "#1A1A2E";
+    ctx.fillRect(m0 - 2 * hp, m1, hp, hp); ctx.fillRect(m0 - hp, m1 + hp, 2 * hp, hp); ctx.fillRect(m0 + hp, m1, hp, hp);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function card(p) {
+    const W = 1080, H = 1350;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = false;
+    const d = S.species[p.sp], el = S.elColors[d.el];
+
+    ctx.fillStyle = "#07090d"; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W / 2, 520, 40, W / 2, 520, 620);
+    g.addColorStop(0, el + "55"); g.addColorStop(1, "#07090d00");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // pixel stars
+    for (let i = 0; i < 40; i++) {
+      const x = (i * 263) % W, y = (i * 151) % 760 + 40, z = i % 3 + 3;
+      ctx.fillStyle = i % 4 ? "#ffffff22" : "#ffffff55"; ctx.fillRect(x, y, z, z);
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7EE081"; ctx.font = "28px 'Press Start 2P'"; ctx.fillText("STEPLING", W / 2, 92);
+
+    // ground + pet
+    ctx.fillStyle = "#15402A"; ctx.beginPath(); ctx.ellipse(W / 2, 760, 330, 54, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#226B3E"; ctx.beginPath(); ctx.ellipse(W / 2, 748, 300, 36, 0, 0, Math.PI * 2); ctx.fill();
+    drawPet(ctx, p.sp, p.shiny, W / 2, 752, 30);
+    if (p.shiny) {
+      ctx.fillStyle = "#FFE066";
+      [[250, 300], [820, 260], [870, 560], [210, 600]].forEach(([x, y]) => { ctx.fillRect(x, y + 12, 36, 12); ctx.fillRect(x + 12, y, 12, 36); });
+    }
+
+    // name + tags
+    ctx.fillStyle = p.shiny ? "#FFE066" : "#EEF2F6";
+    ctx.font = "56px 'Press Start 2P'"; ctx.fillText(d.name.toUpperCase(), W / 2, 892);
+    ctx.font = "600 34px Inter, sans-serif"; ctx.fillStyle = "#A9B4C2";
+    ctx.fillText(`Lv ${p.lv}  ·  ${S.elements[d.el]}  ·  ${BRANCH[d.branch]}${p.shiny ? "  ·  ✦ Shiny" : ""}`, W / 2, 950);
+
+    // stats
+    const stats = [["HP", p.hp, 260, "#5FD87A"], ["ATK", p.atk, 130, "#FF7A5A"], ["DEF", p.def, 130, "#4DD0E1"], ["SPD", p.spd, 130, "#FFD93D"]];
+    stats.forEach(([n, v, max, col], i) => {
+      const y = 1010 + i * 48;
+      ctx.textAlign = "left"; ctx.fillStyle = "#A9B4C2"; ctx.font = "700 28px Inter, sans-serif"; ctx.fillText(n, 200, y + 22);
+      ctx.fillStyle = "#1E2530"; roundRect(ctx, 290, y, 520, 24, 12); ctx.fill();
+      ctx.fillStyle = col; roundRect(ctx, 290, y, Math.max(24, 520 * Math.min(1, v / max)), 24, 12); ctx.fill();
+      ctx.textAlign = "right"; ctx.fillStyle = "#EEF2F6"; ctx.fillText(String(v), 890, y + 22);
+    });
+
+    // battle code
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#11151C"; roundRect(ctx, 180, 1210, 720, 96, 20); ctx.fill();
+    ctx.strokeStyle = "#FF9F43"; ctx.lineWidth = 3; roundRect(ctx, 180, 1210, 720, 96, 20); ctx.stroke();
+    ctx.fillStyle = "#8B96A5"; ctx.font = "600 22px Inter, sans-serif"; ctx.fillText("BATTLE ME WITH THIS CODE", W / 2, 1244);
+    ctx.fillStyle = "#FF9F43"; ctx.font = "36px 'Press Start 2P'"; ctx.fillText(p.code.slice(0, 4) + "-" + p.code.slice(4), W / 2, 1290);
+    return c;
+  }
+
+  const toast = (t) => { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1600); };
+
+  async function render() {
+    const app = document.getElementById("app");
+    const p = decode(location.hash.slice(1));
+    if (!p) {
+      app.innerHTML = `<div class="empty">No pet here yet.<br><br>Open <b>Battle → My code + QR</b> in Stepling on your Garmin and scan the QR code.</div>`;
+      return;
+    }
+    await document.fonts.load("36px 'Press Start 2P'").catch(() => {});
+    const c = card(p);
+    const d = S.species[p.sp];
+    document.title = `${d.name} Lv ${p.lv} · Stepling`;
+    app.innerHTML = "";
+    app.appendChild(c);
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.innerHTML = `<button class="primary" id="share">Share</button><button id="save">Save image</button><button id="copy">Copy code</button>`;
+    app.appendChild(actions);
+    const how = document.createElement("div");
+    how.className = "how";
+    how.innerHTML = `<b>Battle this ${d.name}:</b> open Stepling on your Garmin, go to <b>Battle → Fight a code</b> and enter <span class="code">${p.code.slice(0, 4)}-${p.code.slice(4)}</span>.<br><br>
+      Stepling is a pocket pet that grows from your real steps. Walk to feed it, stay active to play, and raise it into one of 15 creatures.`;
+    app.appendChild(how);
+
+    const blob = () => new Promise((r) => c.toBlob(r, "image/png"));
+    const fname = `stepling-${d.name.toLowerCase()}-${p.code}.png`;
+    document.getElementById("save").onclick = async () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(await blob()); a.download = fname; a.click();
+    };
+    document.getElementById("copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(p.code); toast("Code copied"); } catch { toast(p.code); }
+    };
+    document.getElementById("share").onclick = async () => {
+      const file = new File([await blob()], fname, { type: "image/png" });
+      const text = `My ${d.name} is Lv ${p.lv} on Stepling! Battle me: ${p.code.slice(0, 4)}-${p.code.slice(4)}`;
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text });
+        else if (navigator.share) await navigator.share({ text, url: location.href });
+        else { await navigator.clipboard.writeText(text + " " + location.href); toast("Link copied"); }
+      } catch (e) { /* user cancelled */ }
+    };
+  }
+  addEventListener("hashchange", render);
+  render();
+})();
+</script>
+</body>
+</html>
