@@ -179,6 +179,7 @@
     const how = document.createElement("div");
     how.className = "how";
     how.innerHTML = `<b>Battle ${p.nick ? p.nick + " the " + d.name : "this " + d.name}:</b> open Stepling on your Garmin, go to <b>Battle → Fight a code</b> and enter <span class="code">${p.code.slice(0, 4)}-${p.code.slice(4)}</span>.<br><br>
+      <b>Signature skill:</b> ${d.skill} (${d.skillDesc.toLowerCase()}).<br><br>
       Stepling is a pocket pet that grows from your real steps. Walk to feed it, stay active to play, and raise it into one of 15 creatures.`;
     app.appendChild(how);
 
