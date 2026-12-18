@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stepling pet card</title>
-<meta name="description" content="A Stepling pet card. Walk to grow your pet, then battle your friends.">
+<title>Mochimon pet card</title>
+<meta name="description" content="A Mochimon pet card. Walk to grow your pet, then battle your friends.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -38,7 +38,7 @@
 </head>
 <body>
 <main>
-  <header><h1>STEPLING</h1><span>walk to grow your pet</span></header>
+  <header><h1>MOCHIMON</h1><span>walk to grow your pet</span></header>
   <div id="app"></div>
 </main>
 <div class="toast" id="toast"></div>
@@ -118,7 +118,7 @@
     }
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#7EE081"; ctx.font = "28px 'Press Start 2P'"; ctx.fillText("STEPLING", W / 2, 92);
+    ctx.fillStyle = "#7EE081"; ctx.font = "28px 'Press Start 2P'"; ctx.fillText("MOCHIMON", W / 2, 92);
 
     // ground + pet
     ctx.fillStyle = "#15402A"; ctx.beginPath(); ctx.ellipse(W / 2, 760, 330, 54, 0, 0, Math.PI * 2); ctx.fill();
@@ -163,13 +163,13 @@
     const p = decode(codePart);
     if (p) p.nick = /^[A-Za-z]{1,7}$/.test(nickRaw) ? nickRaw[0].toUpperCase() + nickRaw.slice(1).toLowerCase() : null;
     if (!p) {
-      app.innerHTML = `<div class="empty">No pet here yet.<br><br>Open <b>Battle → My code + QR</b> in Stepling on your Garmin and scan the QR code.</div>`;
+      app.innerHTML = `<div class="empty">No pet here yet.<br><br>Open <b>Battle → My code + QR</b> in Mochimon on your Garmin and scan the QR code.</div>`;
       return;
     }
     await document.fonts.load("36px 'Press Start 2P'").catch(() => {});
     const c = card(p);
     const d = S.species[p.sp], disp = p.nick || d.name;
-    document.title = `${disp} Lv ${p.lv} · Stepling`;
+    document.title = `${disp} Lv ${p.lv} · Mochimon`;
     app.innerHTML = "";
     app.appendChild(c);
     const actions = document.createElement("div");
@@ -178,13 +178,13 @@
     app.appendChild(actions);
     const how = document.createElement("div");
     how.className = "how";
-    how.innerHTML = `<b>Battle ${p.nick ? p.nick + " the " + d.name : "this " + d.name}:</b> open Stepling on your Garmin, go to <b>Battle → Fight a code</b> and enter <span class="code">${p.code.slice(0, 4)}-${p.code.slice(4)}</span>.<br><br>
+    how.innerHTML = `<b>Battle ${p.nick ? p.nick + " the " + d.name : "this " + d.name}:</b> open Mochimon on your Garmin, go to <b>Battle → Fight a code</b> and enter <span class="code">${p.code.slice(0, 4)}-${p.code.slice(4)}</span>.<br><br>
       <b>Signature skill:</b> ${d.skill} (${d.skillDesc.toLowerCase()}).<br><br>
-      Stepling is a pocket pet that grows from your real steps. Walk to feed it, stay active to play, and raise it into one of 15 creatures.`;
+      Mochimon is a pocket pet that grows from your real steps. Walk to feed it, stay active to play, and raise it into one of 15 creatures.`;
     app.appendChild(how);
 
     const blob = () => new Promise((r) => c.toBlob(r, "image/png"));
-    const fname = `stepling-${disp.toLowerCase()}-${p.code}.png`;
+    const fname = `mochimon-${disp.toLowerCase()}-${p.code}.png`;
     document.getElementById("save").onclick = async () => {
       const a = document.createElement("a"); a.href = URL.createObjectURL(await blob()); a.download = fname; a.click();
     };
@@ -193,7 +193,7 @@
     };
     document.getElementById("share").onclick = async () => {
       const file = new File([await blob()], fname, { type: "image/png" });
-      const text = `My ${p.nick ? d.name + " " + p.nick : d.name} is Lv ${p.lv} on Stepling! Battle me: ${p.code.slice(0, 4)}-${p.code.slice(4)}`;
+      const text = `My ${p.nick ? d.name + " " + p.nick : d.name} is Lv ${p.lv} on Mochimon! Battle me: ${p.code.slice(0, 4)}-${p.code.slice(4)}`;
       try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text });
         else if (navigator.share) await navigator.share({ text, url: location.href });
